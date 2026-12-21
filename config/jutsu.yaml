@@ -1,34 +1,29 @@
-settings:
-  sequence_timeout_sec: 4.5
-  max_buffer_length: 8
-
-jutsu:
-  - id: "fireball"
-    name: "Katon: Goukakyuu no Jutsu"
-    title_ru: "Катон: Огненный шар"
-    sequence: ["snake", "ram", "monkey", "boar", "horse", "tiger"]
-    easy_sequence: ["ram", "tiger"]
-    effect: "fireball"
+  - id: "hosenka"
+    name: "Katon: Hosenka no Jutsu"
+    title_ru: "Катон: Цветы Феникса"
+    sequence: ["snake", "ram", "monkey", "tiger"]
+    easy_sequence: ["ram", "tiger", "monkey"]
+    effect: "hosenka"
     sound: "fireball"
-    duration_sec: 3.2
-    hotkey: "1"
+    duration_sec: 5.0
+    hotkey: "4"
 
-  - id: "shadow_clone"
-    name: "Kage Bunshin no Jutsu"
-    title_ru: "Теневое клонирование"
-    sequence: ["clone_cross"]
-    easy_sequence: ["clone_cross"]
-    effect: "shadow_clone"
-    sound: "clone_poof"
-    duration_sec: 4.5
-    hotkey: "2"
+  - id: "ryuka"
+    name: "Katon: Ryuka no Jutsu"
+    title_ru: "Катон: Огненный дракон"
+    sequence: ["snake", "dragon", "hare", "tiger"]
+    easy_sequence: ["snake", "tiger", "dragon"]
+    effect: "ryuka"
+    sound: "fireball"
+    duration_sec: 5.0
+    hotkey: "5"
 
-  - id: "chidori"
-    name: "Chidori"
-    title_ru: "Чидори: Тысяча птиц"
-    sequence: ["ox", "hare", "monkey"]
-    easy_sequence: ["bird", "monkey"]
-    effect: "chidori"
-    sound: "chidori"
-    duration_sec: 3.8
-    hotkey: "3"
+  - id: "kagutsuchi"
+    name: "Enton: Kagutsuchi"
+    title_ru: "Энтон: Кагуцучи"
+    sequence: ["special_gesture"]
+    easy_sequence: ["special_gesture"]
+    effect: "kagutsuchi"
+    sound: "fireball"
+    duration_sec: 6.0
+    hotkey: "6"
