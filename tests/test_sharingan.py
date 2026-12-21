@@ -34,7 +34,7 @@ class TestSharingan(unittest.TestCase):
         assert matched_easy is not None
         self.assertEqual(matched_easy.id, "sharingan")
 
-        by_hotkey = matcher_full.get_by_hotkey("5")
+        by_hotkey = matcher_full.get_by_hotkey("7")
         self.assertIsNotNone(by_hotkey)
         assert by_hotkey is not None
         self.assertEqual(by_hotkey.effect, "sharingan")

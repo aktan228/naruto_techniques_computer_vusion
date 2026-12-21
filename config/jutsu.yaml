@@ -1,3 +1,8 @@
+settings:
+  sequence_timeout_sec: 4.5
+  max_buffer_length: 8
+
+jutsu:
   - id: "hosenka"
     name: "Katon: Hosenka no Jutsu"
     title_ru: "Катон: Цветы Феникса"
@@ -56,4 +61,4 @@
     effect: "sharingan"
     sound: "sharingan"
     duration_sec: 5.0
-    hotkey: "5"
+    hotkey: "7"
