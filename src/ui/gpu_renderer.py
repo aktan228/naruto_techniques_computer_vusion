@@ -63,6 +63,11 @@ uniform float u_amaterasu_radius;
 uniform float u_chidori_intensity;
 uniform vec2  u_chidori_pos;
 
+// Шаринган (Клан Учиха)
+uniform float u_sharingan_intensity;
+uniform vec3  u_eye_left;
+uniform vec3  u_eye_right;
+
 float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
     p += dot(p, p + 45.32);
@@ -262,6 +267,48 @@ vec3 computeChidori(vec2 uv) {
     return clamp(cyan_elec, 0.0, 2.5);
 }
 
+vec3 computeSharinganEye(vec2 uv, vec3 base_rgb, vec3 eye_data, float intensity) {
+    if (eye_data.z <= 0.001) {
+        return base_rgb;
+    }
+    float aspect = u_res.x / max(u_res.y, 1.0);
+    vec2 p = (uv - eye_data.xy) * vec2(aspect, 1.0);
+    float r = length(p);
+    float r_norm = r / eye_data.z;
+
+    if (r_norm > 2.2) {
+        return base_rgb;
+    }
+
+    float iris_mask = smoothstep(1.06, 0.78, r_norm) * 0.88 * intensity;
+    vec3 iris_col = mix(vec3(0.95, 0.04, 0.07), vec3(0.55, 0.01, 0.03), smoothstep(0.25, 1.0, r_norm));
+
+    float limbal = smoothstep(0.14, 0.03, abs(r_norm - 0.92));
+    float orbit_ring = smoothstep(0.055, 0.015, abs(r_norm - 0.56));
+    float pupil = smoothstep(0.26, 0.19, r_norm);
+
+    float angle = atan(p.y, p.x) - u_time * 2.4;
+    vec2 p_rot = vec2(cos(angle), sin(angle)) * r_norm;
+    float tomoe_mask = 0.0;
+    for (int i = 0; i < 3; i++) {
+        float a0 = float(i) * 2.0943951;
+        vec2 t_pos = vec2(cos(a0), sin(a0)) * 0.56;
+        float d_head = length(p_rot - t_pos);
+        tomoe_mask = max(tomoe_mask, smoothstep(0.13, 0.07, d_head));
+
+        float a_tail = a0 - 0.34;
+        vec2 tail_pos = vec2(cos(a_tail), sin(a_tail)) * 0.54;
+        float d_tail = length(p_rot - tail_pos);
+        tomoe_mask = max(tomoe_mask, smoothstep(0.085, 0.035, d_tail));
+    }
+
+    float dark = clamp(max(max(pupil, limbal * 0.85), max(orbit_ring * 0.75, tomoe_mask)), 0.0, 1.0);
+    vec3 sharingan_rgb = mix(iris_col, vec3(0.03, 0.01, 0.02), dark);
+
+    float glow = exp(-r_norm * 1.45) * 0.24 * intensity;
+    return mix(base_rgb, sharingan_rgb, iris_mask) + vec3(0.88, 0.05, 0.08) * glow;
+}
+
 void main() {
     vec2 cam_uv = v_uv;
     vec3 fire_add = vec3(0.0);
@@ -286,6 +333,13 @@ void main() {
 
     if (u_chidori_intensity > 0.005) {
         color += computeChidori(v_uv);
+    }
+
+    if (u_sharingan_intensity > 0.005) {
+        color = computeSharinganEye(v_uv, color, u_eye_left, u_sharingan_intensity);
+        color = computeSharinganEye(v_uv, color, u_eye_right, u_sharingan_intensity);
+        float vig = smoothstep(0.35, 1.15, length((v_uv - 0.5) * vec2(1.4, 1.0)));
+        color = mix(color, color * vec3(1.0, 0.65, 0.65) + vec3(0.14, 0.0, 0.02), vig * 0.35 * u_sharingan_intensity);
     }
 
     // Мягкий тонмаппинг ярких бликов, чтобы плазма и ядро огня не выгорали плоско
@@ -319,6 +373,10 @@ class GPUShaderUniforms:
 
     chidori_intensity: float = 0.0
     chidori_pos: tuple[float, float] = (0.6, 0.58)
+
+    sharingan_intensity: float = 0.0
+    eye_left: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    eye_right: tuple[float, float, float] = (0.0, 0.0, 0.0)
 
 
 class GPURenderer:
@@ -501,6 +559,18 @@ class GPURenderer:
         self.prog["u_chidori_pos"].value = (
             float(uniforms.chidori_pos[0]),
             float(uniforms.chidori_pos[1]),
+        )
+
+        self.prog["u_sharingan_intensity"].value = float(uniforms.sharingan_intensity)
+        self.prog["u_eye_left"].value = (
+            float(uniforms.eye_left[0]),
+            float(uniforms.eye_left[1]),
+            float(uniforms.eye_left[2]),
+        )
+        self.prog["u_eye_right"].value = (
+            float(uniforms.eye_right[0]),
+            float(uniforms.eye_right[1]),
+            float(uniforms.eye_right[2]),
         )
 
         self.ctx.viewport = (0, 0, self.win_width, self.win_height)

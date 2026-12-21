@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
+from src.vision.eye_tracker import EyeData
 from src.vision.hand_tracker import HandData
 
 
@@ -18,6 +19,7 @@ class EffectContext:
     person_mask: np.ndarray | None
     frame_width: int
     frame_height: int
+    eyes: list[EyeData] = field(default_factory=list)
 
     def hands_center_px(self) -> tuple[int, int] | None:
         """Возвращает среднюю точку между ладонями (или центр единственной руки)."""
@@ -42,6 +44,7 @@ class BaseEffect(ABC):
     """Абстрактный базовый класс эффекта дзюцу."""
 
     requires_segmentation: bool = False
+    requires_eyes: bool = False
 
     def __init__(self, duration_sec: float = 3.5) -> None:
         self.duration_sec = max(0.3, float(duration_sec))

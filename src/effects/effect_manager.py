@@ -16,8 +16,10 @@ from src.effects.shadow_clone import ShadowCloneEffect
 from src.effects.hosenka import HosenkaEffect
 from src.effects.ryuka import RyukaEffect
 from src.effects.kagutsuchi import KagutsuchiEffect
+from src.effects.sharingan import SharinganEffect
 from src.ui.gpu_renderer import GPUShaderUniforms
 from src.utils.logger import get_logger
+from src.vision.eye_tracker import EyeData
 from src.vision.hand_tracker import HandData
 
 logger = get_logger(__name__)
@@ -30,6 +32,7 @@ EFFECT_REGISTRY: dict[str, Callable[[float], BaseEffect]] = {
     "hosenka": HosenkaEffect,
     "ryuka": RyukaEffect,
     "kagutsuchi": KagutsuchiEffect,
+    "sharingan": SharinganEffect,
 }
 
 
@@ -43,12 +46,20 @@ def _palm_norm(hand: HandData) -> tuple[float, float]:
 class EffectManager:
     def __init__(self) -> None:
         self._active: list[BaseEffect] = []
-        self._fire_pos = (0.50, 0.55)
-        self._chidori_pos = (0.60, 0.58)
+        self._fire_pos: tuple[float, float] = (0.50, 0.55)
+        self._chidori_pos: tuple[float, float] = (0.60, 0.58)
+        self._eye_left: tuple[float, float, float] = (0.0, 0.0, 0.0)
+        self._eye_right: tuple[float, float, float] = (0.0, 0.0, 0.0)
+        self._eye_stale_sec: float = 0.0
 
     @property
     def needs_segmentation(self) -> bool:
         return any(e.requires_segmentation for e in self._active)
+
+    @property
+    def needs_eyes(self) -> bool:
+        """Возвращает True, если хотя бы одному активному эффекту нужен трекинг глаз."""
+        return any(eff.requires_eyes for eff in self._active)
 
     @property
     def active_count(self) -> int:
@@ -78,11 +89,14 @@ class EffectManager:
     def update_gpu(
         self,
         dt: float,
-        hands: list[HandData]
+        hands: list[HandData],
+        eyes: list[EyeData] | None = None,
     ) -> GPUShaderUniforms:
-
-        remaining = []
-
+        """
+        Лёгкое обновление таймеров (0% нагрузки на CPU-частицы) и плавная 120+ FPS
+        экспоненциальная интерполяция координат рук и глаз для GLSL-шейдеров видеокарты.
+        """
+        remaining: list[BaseEffect] = []
         for eff in self._active:
             eff.elapsed += max(0.0, dt)
             if not eff.is_finished:
@@ -122,9 +136,40 @@ class EffectManager:
                 (target_chidori[1] - self._chidori_pos[1]) * k_chidori,
             )
 
+        if eyes:
+            self._eye_stale_sec = 0.0
+            k_eye = 1.0 - math.exp(-20.0 * max(0.0, dt))
+            left_target = (eyes[0].x, eyes[0].y, eyes[0].radius)
+            if self._eye_left[2] <= 0.001:
+                self._eye_left = left_target
+            else:
+                self._eye_left = tuple(
+                    self._eye_left[i] + (left_target[i] - self._eye_left[i]) * k_eye
+                    for i in range(3)
+                )  # type: ignore[assignment]
+
+            if len(eyes) >= 2:
+                right_target = (eyes[1].x, eyes[1].y, eyes[1].radius)
+                if self._eye_right[2] <= 0.001:
+                    self._eye_right = right_target
+                else:
+                    self._eye_right = tuple(
+                        self._eye_right[i] + (right_target[i] - self._eye_right[i]) * k_eye
+                        for i in range(3)
+                    )  # type: ignore[assignment]
+            else:
+                self._eye_right = (0.0, 0.0, 0.0)
+        else:
+            self._eye_stale_sec += max(0.0, dt)
+            if self._eye_stale_sec > 0.40:
+                self._eye_left = (0.0, 0.0, 0.0)
+                self._eye_right = (0.0, 0.0, 0.0)
+
         u = GPUShaderUniforms(
             fire_pos=self._fire_pos,
             chidori_pos=self._chidori_pos,
+            eye_left=self._eye_left,
+            eye_right=self._eye_right,
         )
 
         for eff in self._active:
@@ -171,6 +216,10 @@ class EffectManager:
                     else max(0.0, (1.0 - eff.progress) / 0.16)
                 )
                 u.chidori_intensity = fade_in * fade_out
+            elif isinstance(eff, SharinganEffect):
+                fade_in = min(1.0, eff.elapsed / 0.25)
+                fade_out = 1.0 if eff.progress < 0.85 else max(0.0, (1.0 - eff.progress) / 0.15)
+                u.sharingan_intensity = fade_in * fade_out
 
         return u
 

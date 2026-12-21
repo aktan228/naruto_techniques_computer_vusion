@@ -47,7 +47,7 @@ class SoundManager:
             self._ready = False
 
     def _preload_sounds(self) -> None:
-        sound_names = ("seal", "fireball", "clone_poof", "chidori")
+        sound_names = ("seal", "fireball", "clone_poof", "chidori", "sharingan")
         for name in sound_names:
             loaded = self._try_load_file(name)
             if loaded is None:
@@ -100,6 +100,17 @@ class SoundManager:
                 + 0.25 * np.sin(2 * np.pi * 880.0 * t)
             ) * np.exp(-t * 7.5)
             sig = puff + chime
+        elif name == "sharingan":
+            # Характерный звенящий импульс пробуждения Шарингана + низкий гул чакры
+            dur = 0.78
+            t = np.linspace(0.0, dur, int(sr * dur), endpoint=False)
+            freq_mod = 980.0 - 260.0 * np.minimum(1.0, t / 0.45)
+            ring = (
+                0.55 * np.sin(2 * np.pi * freq_mod * t)
+                + 0.30 * np.sin(2 * np.pi * (freq_mod * 1.5) * t)
+            ) * np.exp(-t * 4.2)
+            pulse = 0.45 * np.sin(2 * np.pi * 110.0 * t) * np.exp(-t * 5.5)
+            sig = ring + pulse
         else:  # chidori
             # Высокочастотный треск молний и «щебет тысячи птиц»
             dur = 0.90

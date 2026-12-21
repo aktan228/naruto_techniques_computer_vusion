@@ -2,7 +2,7 @@
 # The app uses mp.solutions; MediaPipe 0.10.30 no longer ships that legacy API.
 mediapipe==0.10.21
 opencv-contrib-python==4.11.0.86
-numpy==1.26.4
+numpy
 protobuf==4.25.6
 
 # GPU OpenGL 3.3 shader rendering

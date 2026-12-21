@@ -12,6 +12,7 @@ import numpy as np
 
 from src.recognition.seal_classifier import PredictionResult, SealClassifier
 from src.utils.fps import FPSCounter
+from src.vision.eye_tracker import EyeData, EyeTracker
 from src.vision.hand_tracker import HandData, HandTracker
 from src.vision.segmentation import PersonSegmenter
 
@@ -26,6 +27,7 @@ class VisionSnapshot:
         default_factory=lambda: PredictionResult("none", 1.0, "empty")
     )
     mask_u8: np.ndarray | None = None
+    eyes: list[EyeData] = field(default_factory=list)
     cv_fps: float = 0.0
 
 
@@ -37,10 +39,12 @@ class AsyncVisionPipeline:
         hand_tracker: HandTracker,
         segmenter: PersonSegmenter,
         classifier: SealClassifier,
+        eye_tracker: EyeTracker | None = None,
     ) -> None:
         self.hand_tracker = hand_tracker
         self.segmenter = segmenter
         self.classifier = classifier
+        self.eye_tracker = eye_tracker
 
         self._in_lock = threading.Lock()
         self._out_lock = threading.Lock()
@@ -49,6 +53,7 @@ class AsyncVisionPipeline:
         self._pending_frame_id: int = -1
         self._pending_frame: np.ndarray | None = None
         self._need_segmentation: bool = False
+        self._need_eyes: bool = False
 
         self._snapshot = VisionSnapshot()
         self._fps_counter = FPSCounter(window_size=25)
@@ -67,10 +72,17 @@ class AsyncVisionPipeline:
         )
         self._thread.start()
 
-    def submit(self, frame_id: int, frame_bgr: np.ndarray, need_segmentation: bool) -> None:
+    def submit(
+        self,
+        frame_id: int,
+        frame_bgr: np.ndarray,
+        need_segmentation: bool,
+        need_eyes: bool = False,
+    ) -> None:
         """Неблокирующе отправляет свежий кадр камеры на обработку, если его ID изменился."""
         with self._in_lock:
             self._need_segmentation = need_segmentation
+            self._need_eyes = need_eyes
             if frame_id == self._pending_frame_id:
                 return
             self._pending_frame_id = frame_id
@@ -94,6 +106,7 @@ class AsyncVisionPipeline:
                 fid = self._pending_frame_id
                 frame = self._pending_frame
                 need_seg = self._need_segmentation
+                need_eyes = self._need_eyes
 
             if frame is None or fid == last_processed_id:
                 continue
@@ -102,6 +115,11 @@ class AsyncVisionPipeline:
             hands = self.hand_tracker.process(frame)
             pred = self.classifier.predict(hands)
             mask_u8 = self.segmenter.get_mask_u8(frame) if need_seg else None
+            eyes = (
+                self.eye_tracker.process(frame)
+                if (need_eyes and self.eye_tracker is not None)
+                else []
+            )
             cv_fps = self._fps_counter.tick()
 
             snap = VisionSnapshot(
@@ -109,6 +127,7 @@ class AsyncVisionPipeline:
                 hands=hands,
                 prediction=pred,
                 mask_u8=mask_u8,
+                eyes=eyes,
                 cv_fps=cv_fps,
             )
             with self._out_lock:
@@ -123,3 +142,5 @@ class AsyncVisionPipeline:
         self._thread = None
         self.hand_tracker.close()
         self.segmenter.close()
+        if self.eye_tracker is not None:
+            self.eye_tracker.close()

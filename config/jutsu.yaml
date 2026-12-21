@@ -47,3 +47,13 @@
     sound: "fireball"
     duration_sec: 4.5
     hotkey: "4"
+
+  - id: "sharingan"
+    name: "Sharingan"
+    title_ru: "Шаринган (Клан Учиха)"
+    sequence: ["tiger", "horse", "bird", "snake"]
+    easy_sequence: ["horse", "bird", "snake"]
+    effect: "sharingan"
+    sound: "sharingan"
+    duration_sec: 5.0
+    hotkey: "5"

@@ -17,6 +17,7 @@ from src.ui.hud import HUD, HUDState
 from src.utils.fps import FPSCounter
 from src.utils.logger import get_logger
 from src.vision.async_pipeline import AsyncVisionPipeline
+from src.vision.eye_tracker import EyeTracker
 from src.vision.hand_tracker import HandTracker
 from src.vision.segmentation import PersonSegmenter
 
@@ -77,10 +78,15 @@ class App:
             allow_rule_fallback=bool(rec_cfg.get("allow_rule_fallback", True)),
         )
 
+        eye_tracker = EyeTracker(
+            max_inference_width=int(vis_cfg.get("max_inference_width", 480)),
+        )
+
         self.vision_pipeline = AsyncVisionPipeline(
             hand_tracker=hand_tracker,
             segmenter=segmenter,
             classifier=self.classifier,
+            eye_tracker=eye_tracker,
         )
 
         self.smoother = PredictionSmoother(
@@ -250,6 +256,7 @@ class App:
                             frame_id,
                             frame_bgr,
                             need_segmentation=self.effect_manager.needs_segmentation,
+                            need_eyes=self.effect_manager.needs_eyes,
                         )
                         snap = self.vision_pipeline.get_snapshot()
 
@@ -261,7 +268,7 @@ class App:
                             smooth_out,
                         )
 
-                        uniforms = self.effect_manager.update_gpu(dt, snap.hands)
+                        uniforms = self.effect_manager.update_gpu(dt, snap.hands, snap.eyes)
 
                         hint = (
                             self.jutsu_matcher.get_training_hint(self.training_target_idx)
@@ -308,6 +315,7 @@ class App:
                             frame_id,
                             raw_frame,
                             need_segmentation=self.effect_manager.needs_segmentation,
+                            need_eyes=self.effect_manager.needs_eyes,
                         )
                         snap = self.vision_pipeline.get_snapshot()
 
@@ -333,6 +341,7 @@ class App:
                             person_mask=person_mask,
                             frame_width=w,
                             frame_height=h,
+                            eyes=snap.eyes,
                         )
                         self.effect_manager.update(dt, ctx)
                         frame = self.effect_manager.draw(frame, ctx)
