@@ -1,7 +1,8 @@
-"""Менеджер активных визуальных эффектов."""
+"""Менеджер активных визуальных эффектов (поддерживает GPU GLSL-шейдеры и CPU fallback)."""
 
 from __future__ import annotations
 
+import math
 from typing import Callable
 
 import numpy as np
@@ -10,7 +11,9 @@ from src.effects.base_effect import BaseEffect, EffectContext
 from src.effects.chidori import ChidoriEffect
 from src.effects.fireball import FireballEffect
 from src.effects.shadow_clone import ShadowCloneEffect
+from src.ui.gpu_renderer import GPUShaderUniforms
 from src.utils.logger import get_logger
+from src.vision.hand_tracker import HandData
 
 logger = get_logger(__name__)
 
@@ -21,11 +24,20 @@ EFFECT_REGISTRY: dict[str, Callable[[float], BaseEffect]] = {
 }
 
 
+def _palm_norm(hand: HandData) -> tuple[float, float]:
+    idxs = (0, 5, 9, 13, 17)
+    cx = sum(hand.landmarks[i][0] for i in idxs) / len(idxs)
+    cy = sum(hand.landmarks[i][1] for i in idxs) / len(idxs)
+    return float(cx), float(cy)
+
+
 class EffectManager:
-    """Хранит список активных эффектов, обновляет и рендерит их по кадрам."""
+    """Хранит список активных эффектов, обновляет их таймеры и формирует параметры GPU-шейдеров."""
 
     def __init__(self) -> None:
         self._active: list[BaseEffect] = []
+        self._fire_pos: tuple[float, float] = (0.50, 0.55)
+        self._chidori_pos: tuple[float, float] = (0.60, 0.58)
 
     @property
     def needs_segmentation(self) -> bool:
@@ -47,14 +59,72 @@ class EffectManager:
             logger.warning("Неизвестный визуальный эффект: %s", effect_name)
             return False
 
-        # Если такой же эффект уже запущен — заменяем его свежим экземпляром
-        target_cls = type(factory(duration_sec))
+        new_eff = factory(duration_sec)
+        target_cls = type(new_eff)
         self._active = [e for e in self._active if not isinstance(e, target_cls)]
-        self._active.append(factory(duration_sec))
+        self._active.append(new_eff)
         return True
 
+    def update_gpu(self, dt: float, hands: list[HandData]) -> GPUShaderUniforms:
+        """
+        Лёгкое обновление таймеров (0% нагрузки на CPU-частицы) и плавная 120+ FPS
+        экспоненциальная интерполяция координат рук для GLSL-шейдеров видеокарты.
+        """
+        remaining: list[BaseEffect] = []
+        for eff in self._active:
+            eff.elapsed += max(0.0, dt)
+            if not eff.is_finished:
+                remaining.append(eff)
+        self._active = remaining
+
+        if hands:
+            centers = [_palm_norm(h) for h in hands]
+            target_fire = (
+                sum(p[0] for p in centers) / len(centers),
+                sum(p[1] for p in centers) / len(centers),
+            )
+            primary = next((h for h in hands if h.handedness == "Right"), hands[0])
+            target_chidori = _palm_norm(primary)
+
+            k_fire = 1.0 - math.exp(-15.0 * max(0.0, dt))
+            k_chidori = 1.0 - math.exp(-24.0 * max(0.0, dt))
+            self._fire_pos = (
+                self._fire_pos[0] + (target_fire[0] - self._fire_pos[0]) * k_fire,
+                self._fire_pos[1] + (target_fire[1] - self._fire_pos[1]) * k_fire,
+            )
+            self._chidori_pos = (
+                self._chidori_pos[0] + (target_chidori[0] - self._chidori_pos[0]) * k_chidori,
+                self._chidori_pos[1] + (target_chidori[1] - self._chidori_pos[1]) * k_chidori,
+            )
+
+        u = GPUShaderUniforms(
+            fire_pos=self._fire_pos,
+            chidori_pos=self._chidori_pos,
+        )
+
+        for eff in self._active:
+            if isinstance(eff, FireballEffect):
+                fade_in = min(1.0, eff.elapsed / 0.22)
+                fade_out = 1.0 if eff.progress < 0.78 else max(0.0, (1.0 - eff.progress) / 0.22)
+                u.fire_intensity = fade_in * fade_out
+                u.fire_radius = 0.08 + 0.14 * min(1.0, eff.elapsed * 1.4) * fade_out
+            elif isinstance(eff, ShadowCloneEffect):
+                u.clone_active = 1.0
+                fade_in = min(1.0, eff.elapsed / 0.25)
+                fade_out = min(1.0, max(0.0, (eff.duration_sec - eff.elapsed) / 0.35))
+                u.clone_vis = fade_in * fade_out
+                spawn_smoke = max(0.0, 1.0 - eff.elapsed / 0.65)
+                despawn_smoke = max(0.0, 1.0 - max(0.0, (eff.duration_sec - eff.elapsed)) / 0.60)
+                u.clone_smoke = max(spawn_smoke, despawn_smoke)
+            elif isinstance(eff, ChidoriEffect):
+                fade_in = min(1.0, eff.elapsed / 0.15)
+                fade_out = 1.0 if eff.progress < 0.84 else max(0.0, (1.0 - eff.progress) / 0.16)
+                u.chidori_intensity = fade_in * fade_out
+
+        return u
+
     def update(self, dt: float, ctx: EffectContext) -> None:
-        """Обновляет все активные эффекты и удаляет завершившиеся."""
+        """Обновляет CPU-версии эффектов (используется только в --cpu fallback режиме)."""
         remaining: list[BaseEffect] = []
         for eff in self._active:
             eff.update(dt, ctx)
@@ -63,7 +133,7 @@ class EffectManager:
         self._active = remaining
 
     def draw(self, frame_bgr: np.ndarray, ctx: EffectContext) -> np.ndarray:
-        """Последовательно отрисовывает активные эффекты на кадре."""
+        """Рисует CPU-версии эффектов поверх кадра."""
         out = frame_bgr
         for eff in self._active:
             out = eff.draw(out, ctx)

@@ -411,12 +411,13 @@ class GPURenderer:
                     keys.append(27)
                 elif event.key == pygame.K_f:
                     self.toggle_fullscreen()
+                elif 32 <= event.key <= 126:
+                    # Независимо от раскладки клавиатуры (ENG / РУС)
+                    keys.append(event.key)
                 elif event.unicode and len(event.unicode) == 1:
                     code = ord(event.unicode)
                     if 32 <= code <= 126:
                         keys.append(code)
-                elif 32 <= event.key <= 126:
-                    keys.append(event.key)
         return True, keys
 
     def render_frame(

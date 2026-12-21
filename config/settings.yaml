@@ -7,28 +7,34 @@ camera:
   threaded: true
   window_name: "Naruto Hand Seals CV"
 
+gpu:
+  enabled: true                 # OpenGL 3.3 Core GLSL рендер всех эффектов и видео на видеокарте
+  target_fps: 120               # целевой FPS рендера (поставь 0 для снятия лимита — 200+ FPS)
+  vsync: false                  # true привяжет FPS к герцовке экрана ноутбука
+
 vision:
   max_num_hands: 2
-  model_complexity: 1
-  min_detection_confidence: 0.65
-  min_tracking_confidence: 0.55
-  inference_scale: 1.0          # можно поставить 0.75 на слабом ноутбуке для роста FPS
+  model_complexity: 0           # 0 — Lite (максимальная скорость CV 35–60 FPS), 1 — Full
+  min_detection_confidence: 0.60
+  min_tracking_confidence: 0.50
+  inference_scale: 0.45         # даунскейл перед MediaPipe (внутренний тензор сети всё равно 256x256)
+  max_inference_width: 480
   segmentation_model_selection: 1
   segmentation_threshold: 0.55
 
 recognition:
   model_path: "models/seal_classifier.pkl"
   label_map_path: "models/label_map.json"
-  allow_rule_fallback: true     # эвристическое распознавание, пока ML-модель ещё не обучена
+  allow_rule_fallback: true
   confidence_threshold: 0.72
-  window_size: 8                # окно сглаживания (кадров)
-  min_consensus: 5              # сколько кадров в окне должны совпасть
-  hold_time_sec: 0.28           # удержание печати до фиксации
+  window_size: 6
+  min_consensus: 4
+  hold_time_sec: 0.25
 
 gameplay:
-  easy_mode: false              # true — укороченные цепочки печатей для живой демонстрации
+  easy_mode: false
   debug_skeleton: false         # клавиша D
-  training_mode: true           # клавиша T — подсказки следующей печати
+  training_mode: true           # клавиша T
 
 audio:
   enabled: true                 # клавиша M
@@ -39,3 +45,4 @@ ui:
   seals_icons_dir: "assets/images/seals"
   banner_duration_sec: 2.4
   show_fps: true
+  hud_refresh_hz: 30.0          # частота обновления текстуры HUD (экономит CPU для 120+ GPU FPS)

@@ -14,7 +14,7 @@ logger = get_logger(__name__)
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Naruto Hand Seals CV — распознавание печатей и визуализация техник."
+        description="Naruto Hand Seals CV — GPU-ускоренное распознавание печатей и визуализация техник."
     )
     parser.add_argument(
         "--settings",
@@ -31,6 +31,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=int,
         default=None,
         help="Переопределить индекс веб-камеры (0, 1, ...).",
+    )
+    parser.add_argument(
+        "--fps",
+        type=int,
+        default=None,
+        help="Целевой FPS GPU-рендера (0 — без лимита).",
+    )
+    parser.add_argument(
+        "--cpu",
+        action="store_true",
+        help="Отключить OpenGL GPU-рендерер и запустить через окно OpenCV.",
     )
     parser.add_argument(
         "--easy",
@@ -56,6 +67,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.camera is not None:
         settings.setdefault("camera", {})["index"] = args.camera
+    if args.fps is not None:
+        settings.setdefault("gpu", {})["target_fps"] = args.fps
+    if args.cpu:
+        settings.setdefault("gpu", {})["enabled"] = False
     if args.easy:
         settings.setdefault("gameplay", {})["easy_mode"] = True
     if args.debug:
