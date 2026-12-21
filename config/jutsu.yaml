@@ -32,3 +32,13 @@ jutsu:
     sound: "chidori"
     duration_sec: 3.8
     hotkey: "3"
+
+  - id: "amaterasu"
+    name: "Amaterasu"
+    title_ru: "Аматэрасу: Чёрное пламя"
+    sequence: ["horse", "tiger"]
+    easy_sequence: ["tiger"]
+    effect: "amaterasu"
+    sound: "fireball"
+    duration_sec: 4.5
+    hotkey: "4"

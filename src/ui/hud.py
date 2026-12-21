@@ -343,7 +343,7 @@ class HUD:
     @staticmethod
     def _draw_bottom_hotkeys(canvas: np.ndarray, width: int, height: int) -> None:
         draw_panel(canvas, 0, height - 28, width, height, bg_bgr=(10, 12, 16), alpha=0.84, border_bgr=None)
-        hint_line = "[Q] Выход  [F] Полный экран  [D] Скелет  [R] Сброс  [T] Тренировка  [N] Техника  [E] Easy  [M] Звук  [1-3] Эффекты"
+        hint_line = "[Q] Выход  [F] Полный экран  [D] Скелет  [R] Сброс  [T] Тренировка  [N] Техника  [E] Easy  [M] Звук  [1-4] Эффекты"
         put_text_utf8(
             canvas,
             hint_line,

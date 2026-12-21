@@ -1,4 +1,5 @@
 # CV and hand tracking
+# The app uses mp.solutions; MediaPipe 0.10.30 no longer ships that legacy API.
 mediapipe==0.10.21
 opencv-contrib-python==4.11.0.86
 numpy==1.26.4
@@ -7,19 +8,14 @@ protobuf==4.25.6
 # GPU OpenGL 3.3 shader rendering
 moderngl==5.13.0
 
-# techniques classification
+# Techniques classification
 scikit-learn==1.5.2
 scipy==1.14.1
 joblib==1.4.2
 
-# Graphic sound
+# Graphics & sound
 Pillow==11.1.0
 pygame==2.6.1
+
 # Config
 PyYAML==6.0.2
-
-# If im not lazy i will add a research
-# pandas==2.2.3
-# matplotlib==3.9.4
-# seaborn==0.13.2
-# pytest==8.3.5

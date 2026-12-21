@@ -32,6 +32,66 @@ def _sample_matcher(easy_mode: bool = False) -> JutsuMatcher:
 
 
 class TestJutsuMatcher(unittest.TestCase):
+    def test_amaterasu_matches_configured_full_sequence(self) -> None:
+        matcher = JutsuMatcher.from_config(
+            {
+                "jutsu": [
+                    {
+                        "id": "amaterasu",
+                        "sequence": ["horse", "tiger"],
+                        "easy_sequence": ["tiger"],
+                    }
+                ]
+            }
+        )
+        self.assertIsNone(matcher.push_seal("horse", now=1.0))
+        matched = matcher.push_seal("tiger", now=1.5)
+        self.assertIsNotNone(matched)
+        assert matched is not None
+        self.assertEqual(matched.id, "amaterasu")
+
+    def test_amaterasu_matches_tiger_in_easy_mode(self) -> None:
+        matcher = JutsuMatcher.from_config(
+            {
+                "jutsu": [
+                    {
+                        "id": "amaterasu",
+                        "sequence": ["horse", "tiger"],
+                        "easy_sequence": ["tiger"],
+                    }
+                ]
+            },
+            easy_mode=True,
+        )
+        matched = matcher.push_seal("tiger", now=1.0)
+        self.assertIsNotNone(matched)
+        assert matched is not None
+        self.assertEqual(matched.id, "amaterasu")
+
+    def test_easy_fireball_sequence_wins_over_amaterasu_single_seal(self) -> None:
+        matcher = JutsuMatcher.from_config(
+            {
+                "jutsu": [
+                    {
+                        "id": "fireball",
+                        "sequence": ["snake", "ram", "monkey", "boar", "horse", "tiger"],
+                        "easy_sequence": ["ram", "tiger"],
+                    },
+                    {
+                        "id": "amaterasu",
+                        "sequence": ["horse", "tiger"],
+                        "easy_sequence": ["tiger"],
+                    },
+                ]
+            },
+            easy_mode=True,
+        )
+        self.assertIsNone(matcher.push_seal("ram", now=1.0))
+        matched = matcher.push_seal("tiger", now=1.5)
+        self.assertIsNotNone(matched)
+        assert matched is not None
+        self.assertEqual(matched.id, "fireball")
+
     def test_ignores_none_and_consecutive_duplicates(self) -> None:
         m = _sample_matcher()
         self.assertIsNone(m.push_seal("none", now=1.0))

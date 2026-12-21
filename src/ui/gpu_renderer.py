@@ -55,6 +55,10 @@ uniform float u_fire_intensity;
 uniform vec2  u_fire_pos;
 uniform float u_fire_radius;
 
+// Чёрное пламя (Аматэрасу)
+uniform float u_amaterasu_intensity;
+uniform float u_amaterasu_radius;
+
 // Чидори (Тысяча птиц)
 uniform float u_chidori_intensity;
 uniform vec2  u_chidori_pos;
@@ -192,6 +196,33 @@ vec3 computeFireball(vec2 uv, inout vec2 distort_uv) {
     return fire_rgb;
 }
 
+vec4 computeAmaterasu(vec2 uv) {
+    float aspect = u_res.x / max(u_res.y, 1.0);
+    vec2 p = (uv - u_fire_pos) * vec2(aspect, 1.0);
+    vec2 flame_p = p;
+    if (flame_p.y < 0.0) {
+        flame_p.x *= 1.0 + (-flame_p.y) * 0.85;
+        flame_p.y *= 0.68;
+    }
+
+    float dist = length(flame_p);
+    float flow_t = u_time * 3.2;
+    float turb1 = fbm(flame_p * 8.0 + vec2(0.0, flow_t));
+    float turb2 = fbm(flame_p * 15.0 + vec2(turb1 * 1.8, flow_t * 1.4));
+    float turb = turb1 * 0.65 + turb2 * 0.35;
+
+    float field = u_amaterasu_radius * (0.78 + 0.55 * turb) - dist;
+    float body = smoothstep(-u_amaterasu_radius * 0.12, u_amaterasu_radius * 0.16, field);
+    float rim = 1.0 - smoothstep(0.0, u_amaterasu_radius * 0.18, abs(field));
+    float halo = exp(-dist / max(0.03, u_amaterasu_radius * 1.1));
+    float alpha = clamp((body * 0.96 + halo * 0.08) * u_amaterasu_intensity, 0.0, 0.96);
+
+    vec3 black_flame = vec3(0.006, 0.003, 0.012);
+    vec3 crimson_edge = vec3(0.20, 0.012, 0.035);
+    vec3 flame_rgb = mix(black_flame, crimson_edge, clamp(rim * 0.5, 0.0, 0.5));
+    return vec4(flame_rgb, alpha);
+}
+
 vec3 computeChidori(vec2 uv) {
     float aspect = u_res.x / max(u_res.y, 1.0);
     vec2 p = (uv - u_chidori_pos) * vec2(aspect, 1.0);
@@ -248,6 +279,11 @@ void main() {
     // Аддитивное свечение Огненного шара и Чидори
     color += fire_add;
 
+    if (u_amaterasu_intensity > 0.005) {
+        vec4 amaterasu = computeAmaterasu(v_uv);
+        color = mix(color, amaterasu.rgb, amaterasu.a);
+    }
+
     if (u_chidori_intensity > 0.005) {
         color += computeChidori(v_uv);
     }
@@ -277,6 +313,9 @@ class GPUShaderUniforms:
     fire_intensity: float = 0.0
     fire_pos: tuple[float, float] = (0.5, 0.55)
     fire_radius: float = 0.14
+
+    amaterasu_intensity: float = 0.0
+    amaterasu_radius: float = 0.14
 
     chidori_intensity: float = 0.0
     chidori_pos: tuple[float, float] = (0.6, 0.58)
@@ -455,6 +494,8 @@ class GPURenderer:
         self.prog["u_fire_intensity"].value = float(uniforms.fire_intensity)
         self.prog["u_fire_pos"].value = (float(uniforms.fire_pos[0]), float(uniforms.fire_pos[1]))
         self.prog["u_fire_radius"].value = float(uniforms.fire_radius)
+        self.prog["u_amaterasu_intensity"].value = float(uniforms.amaterasu_intensity)
+        self.prog["u_amaterasu_radius"].value = float(uniforms.amaterasu_radius)
 
         self.prog["u_chidori_intensity"].value = float(uniforms.chidori_intensity)
         self.prog["u_chidori_pos"].value = (
