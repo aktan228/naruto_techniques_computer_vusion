@@ -1,0 +1,41 @@
+camera:
+  index: 0
+  width: 1280
+  height: 720
+  fps: 60
+  mirror: true
+  threaded: true
+  window_name: "Naruto Hand Seals CV"
+
+vision:
+  max_num_hands: 2
+  model_complexity: 1
+  min_detection_confidence: 0.65
+  min_tracking_confidence: 0.55
+  inference_scale: 1.0          # можно поставить 0.75 на слабом ноутбуке для роста FPS
+  segmentation_model_selection: 1
+  segmentation_threshold: 0.55
+
+recognition:
+  model_path: "models/seal_classifier.pkl"
+  label_map_path: "models/label_map.json"
+  allow_rule_fallback: true     # эвристическое распознавание, пока ML-модель ещё не обучена
+  confidence_threshold: 0.72
+  window_size: 8                # окно сглаживания (кадров)
+  min_consensus: 5              # сколько кадров в окне должны совпасть
+  hold_time_sec: 0.28           # удержание печати до фиксации
+
+gameplay:
+  easy_mode: false              # true — укороченные цепочки печатей для живой демонстрации
+  debug_skeleton: false         # клавиша D
+  training_mode: true           # клавиша T — подсказки следующей печати
+
+audio:
+  enabled: true                 # клавиша M
+  volume: 0.65
+  sounds_dir: "assets/sounds"
+
+ui:
+  seals_icons_dir: "assets/images/seals"
+  banner_duration_sec: 2.4
+  show_fps: true

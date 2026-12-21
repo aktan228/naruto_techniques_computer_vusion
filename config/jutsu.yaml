@@ -1,0 +1,34 @@
+settings:
+  sequence_timeout_sec: 4.5
+  max_buffer_length: 8
+
+jutsu:
+  - id: "fireball"
+    name: "Katon: Goukakyuu no Jutsu"
+    title_ru: "Катон: Огненный шар"
+    sequence: ["snake", "ram", "monkey", "boar", "horse", "tiger"]
+    easy_sequence: ["ram", "tiger"]
+    effect: "fireball"
+    sound: "fireball"
+    duration_sec: 3.2
+    hotkey: "1"
+
+  - id: "shadow_clone"
+    name: "Kage Bunshin no Jutsu"
+    title_ru: "Теневое клонирование"
+    sequence: ["clone_cross"]
+    easy_sequence: ["clone_cross"]
+    effect: "shadow_clone"
+    sound: "clone_poof"
+    duration_sec: 4.5
+    hotkey: "2"
+
+  - id: "chidori"
+    name: "Chidori"
+    title_ru: "Чидори: Тысяча птиц"
+    sequence: ["ox", "hare", "monkey"]
+    easy_sequence: ["bird", "monkey"]
+    effect: "chidori"
+    sound: "chidori"
+    duration_sec: 3.8
+    hotkey: "3"

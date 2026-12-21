@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Сырые и обработанные CSV датасета (оставляем .gitkeep и README.md)
+data/raw/*.csv
+data/processed/*.csv
+
+# Обученные модели (можно закомментировать, если нужно хранить модель в git)
+models/*.pkl

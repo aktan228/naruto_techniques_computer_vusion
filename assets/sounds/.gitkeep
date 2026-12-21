@@ -1,0 +1,2 @@
+# Сюда можно положить свои звуки fireball.wav, clone_poof.wav, chidori.wav, seal.wav.
+# Если файлов нет, SoundManager синтезирует звуки процедурно в памяти.
