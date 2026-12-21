@@ -9,6 +9,7 @@ from typing import Callable
 import numpy as np
 
 from src.effects.base_effect import BaseEffect, EffectContext
+from src.effects.amaterasu import AmaterasuEffect
 from src.effects.chidori import ChidoriEffect
 from src.effects.fireball import FireballEffect
 from src.effects.shadow_clone import ShadowCloneEffect
@@ -22,6 +23,7 @@ from src.vision.hand_tracker import HandData
 logger = get_logger(__name__)
 
 EFFECT_REGISTRY: dict[str, Callable[[float], BaseEffect]] = {
+    "amaterasu": AmaterasuEffect,
     "fireball": FireballEffect,
     "shadow_clone": ShadowCloneEffect,
     "chidori": ChidoriEffect,
@@ -126,7 +128,12 @@ class EffectManager:
         )
 
         for eff in self._active:
-            if isinstance(eff, FireballEffect):
+            if isinstance(eff, AmaterasuEffect):
+                fade_in = min(1.0, eff.elapsed / 0.22)
+                fade_out = 1.0 if eff.progress < 0.78 else max(0.0, (1.0 - eff.progress) / 0.22)
+                u.amaterasu_intensity = fade_in * fade_out
+                u.amaterasu_radius = 0.08 + 0.14 * min(1.0, eff.elapsed * 1.4) * fade_out
+            elif isinstance(eff, FireballEffect):
                 fade_in = min(1.0, eff.elapsed / 0.22)
                 fade_out = (
                     1.0 if eff.progress < 0.78

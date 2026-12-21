@@ -112,7 +112,7 @@ class App:
         logger.info("Активирована техника: %s (%s)", jutsu.name, jutsu.title_ru)
         self.effect_manager.trigger(jutsu.effect, duration_sec=jutsu.duration_sec)
         self.sound_manager.play(jutsu.sound)
-        self.hud.show_jutsu_banner(jutsu)
+        self.hud.show_jutsu_banner(jutsu, self.jutsu_matcher.easy_mode)
 
     def _handle_key(self, key: int) -> bool:
         """Обрабатывает нажатие клавиши. Возвращает False при запросе выхода."""

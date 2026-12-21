@@ -18,12 +18,32 @@
     duration_sec: 5.0
     hotkey: "5"
 
-  - id: "kagutsuchi"
-    name: "Enton: Kagutsuchi"
-    title_ru: "Энтон: Кагуцучи"
-    sequence: ["special_gesture"]
-    easy_sequence: ["special_gesture"]
-    effect: "kagutsuchi"
+  - id: "shadow_clone"
+    name: "Kage Bunshin no Jutsu"
+    title_ru: "Теневое клонирование"
+    sequence: ["clone_cross"]
+    easy_sequence: ["clone_cross"]
+    effect: "shadow_clone"
+    sound: "clone_poof"
+    duration_sec: 4.5
+    hotkey: "2"
+
+  - id: "chidori"
+    name: "Chidori"
+    title_ru: "Чидори: Тысяча птиц"
+    sequence: ["ox", "hare", "monkey"]
+    easy_sequence: ["bird", "monkey"]
+    effect: "chidori"
+    sound: "chidori"
+    duration_sec: 3.8
+    hotkey: "3"
+
+  - id: "amaterasu"
+    name: "Amaterasu"
+    title_ru: "Аматэрасу: Чёрное пламя"
+    sequence: ["horse", "tiger"]
+    easy_sequence: ["tiger"]
+    effect: "amaterasu"
     sound: "fireball"
-    duration_sec: 6.0
-    hotkey: "6"
+    duration_sec: 4.5
+    hotkey: "4"

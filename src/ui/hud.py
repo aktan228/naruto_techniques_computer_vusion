@@ -58,9 +58,11 @@ class HUD:
         self._refresh_interval = 1.0 / max(10.0, float(gpu_hud_refresh_hz))
 
         self._icons: dict[str, np.ndarray] = {}
+        self._seal_previews: dict[str, np.ndarray] = {}
         self._load_seal_icons()
 
         self._active_banner_jutsu: JutsuDefinition | None = None
+        self._banner_sequence: list[str] = []
         self._banner_until: float = 0.0
 
         self._bgra_buffer: np.ndarray | None = None
@@ -78,15 +80,20 @@ class HUD:
                 alpha = np.full((img.shape[0], img.shape[1], 1), 255, dtype=np.uint8)
                 img = np.concatenate([img, alpha], axis=2)
             if img.ndim == 3 and img.shape[2] == 4:
-                self._icons[png_path.stem] = cv2.resize(img, (44, 44), interpolation=cv2.INTER_AREA)
+                h, w = img.shape[:2]
+                for target, max_side in ((self._icons, 44), (self._seal_previews, 64)):
+                    scale = max_side / max(w, h)
+                    size = (max(1, round(w * scale)), max(1, round(h * scale)))
+                    target[png_path.stem] = cv2.resize(img, size, interpolation=cv2.INTER_AREA)
 
     def mark_dirty(self) -> None:
         """Принудительно обновляет GPU-текстуру HUD на следующем кадре."""
         self._force_dirty = True
 
-    def show_jutsu_banner(self, jutsu: JutsuDefinition) -> None:
-        """Запускает крупный баннер с названием сработавшей техники."""
+    def show_jutsu_banner(self, jutsu: JutsuDefinition, easy_mode: bool = False) -> None:
+        """Показывает название сработавшей техники и её цепочку печатей."""
         self._active_banner_jutsu = jutsu
+        self._banner_sequence = jutsu.active_sequence(easy_mode)
         self._banner_until = time.monotonic() + self.banner_duration_sec
         self._force_dirty = True
 
@@ -152,7 +159,7 @@ class HUD:
             self._draw_training_panel(canvas, state.training_hint, w, h)
 
         self._draw_buffer_chain(canvas, state, w, h)
-        self._draw_jutsu_banner(canvas, w, h)
+        self._draw_jutsu_banner(canvas, w)
         self._draw_bottom_hotkeys(canvas, w, h)
         return canvas
 
@@ -169,8 +176,16 @@ class HUD:
         put_text_utf8(canvas, disp, (22, 40), size=20, color_bgr=seal_color)
 
         conf = state.smoother.stable_confidence if lbl != "none" else 0.0
-        draw_progress_bar(canvas, 22, 74, 180, 8, conf, fill_bgr=(80, 215, 120))
-        put_text_utf8(canvas, f"{int(conf * 100):d}%", (210, 68), size=14, color_bgr=(215, 220, 230))
+        preview = self._seal_previews.get(lbl)
+        conf_width = 180
+        if preview is not None:
+            icon_h, icon_w = preview.shape[:2]
+            overlay_bgra(canvas, preview, 280 - icon_w, 58 - icon_h // 2)
+            conf_width = 142
+        draw_progress_bar(canvas, 22, 74, conf_width, 8, conf, fill_bgr=(80, 215, 120))
+        put_text_utf8(
+            canvas, f"{int(conf * 100):d}%", (30 + conf_width, 68), size=14, color_bgr=(215, 220, 230)
+        )
 
         draw_progress_bar(
             canvas,
@@ -222,8 +237,12 @@ class HUD:
         width: int,
         height: int,
     ) -> None:
-        panel_y1 = height - 156
+        next_seal = hint.next_seal
+        preview = self._seal_previews.get(next_seal) if next_seal is not None else None
         panel_y2 = height - 92
+        panel_y1 = panel_y2 - 64
+        if next_seal is not None:
+            panel_y1 -= 32 if preview is None else preview.shape[0] + 12
         draw_panel(
             canvas,
             12,
@@ -257,6 +276,17 @@ class HUD:
                 aw, _ = put_text_utf8(canvas, "→", (sx, sy), size=15, color_bgr=(120, 125, 140))
                 sx += aw + 8
 
+        if next_seal is not None:
+            x, y = 22, panel_y1 + 60
+            if preview is not None:
+                icon_h, icon_w = preview.shape[:2]
+                overlay_bgra(canvas, preview, x, y)
+                x += icon_w + 12
+                y += max(0, (icon_h - 24) // 2)
+
+            name = self.classifier.get_short_name(next_seal)
+            put_text_utf8(canvas, f"Покажи печать «{name}»", (x, y), size=20, color_bgr=(55, 210, 255))
+
     def _draw_buffer_chain(self, canvas: np.ndarray, state: HUDState, width: int, height: int) -> None:
         y1 = height - 86
         y2 = height - 34
@@ -276,7 +306,7 @@ class HUD:
         for idx, seal in enumerate(state.buffer):
             icon = self._icons.get(seal)
             if icon is not None:
-                overlay_bgra(canvas, icon, x, y1 + 4)
+                overlay_bgra(canvas, icon, x, y1 + (52 - icon.shape[0]) // 2)
                 x += 48
             else:
                 short = self.classifier.get_short_name(seal)
@@ -299,51 +329,48 @@ class HUD:
                 fill_bgr=(65, 175, 255),
             )
 
-    def _draw_jutsu_banner(self, canvas: np.ndarray, width: int, height: int) -> None:
-        if self._active_banner_jutsu is None:
+    def _draw_jutsu_banner(self, canvas: np.ndarray, width: int) -> None:
+        jutsu = self._active_banner_jutsu
+        if jutsu is None:
             return
-        remaining = self._banner_until - time.monotonic()
-        if remaining <= 0.0:
+        if time.monotonic() >= self._banner_until:
             self._active_banner_jutsu = None
             return
 
-        jutsu = self._active_banner_jutsu
-        cy = int(height * 0.22)
-        bw = min(width - 40, 520)
-        x1 = (width - bw) // 2
-        x2 = x1 + bw
+        x, y = 12, 122
+        panel_width = min(326, width - 24)
+        cell_size = 50
+        columns = max(1, (panel_width - 20) // cell_size)
+        rows = (len(self._banner_sequence) + columns - 1) // columns
         draw_panel(
             canvas,
-            x1,
-            cy - 34,
-            x2,
-            cy + 44,
+            x,
+            y,
+            x + panel_width,
+            y + 43 + rows * cell_size,
             bg_bgr=(14, 18, 30),
             alpha=0.82,
             border_bgr=(45, 175, 255),
-            border_thickness=2,
         )
-        put_text_utf8(
-            canvas,
-            jutsu.name.upper(),
-            (width // 2, cy - 26),
-            size=20,
-            color_bgr=(70, 205, 255),
-            center_x=True,
-        )
-        put_text_utf8(
-            canvas,
-            jutsu.title_ru,
-            (width // 2, cy + 6),
-            size=22,
-            color_bgr=(245, 248, 255),
-            center_x=True,
-        )
+        put_text_utf8(canvas, jutsu.title_ru, (x + 10, y + 9), size=20, color_bgr=(245, 248, 255))
+
+        for idx, seal in enumerate(self._banner_sequence):
+            row, col = divmod(idx, columns)
+            icon_x = x + 10 + col * cell_size
+            icon_y = y + 38 + row * cell_size
+            icon = self._icons.get(seal)
+            if icon is None:
+                put_text_utf8(
+                    canvas, self.classifier.get_short_name(seal), (icon_x, icon_y + 12),
+                    size=13, color_bgr=(85, 205, 255),
+                )
+            else:
+                overlay_bgra(canvas, icon, icon_x, icon_y + (44 - icon.shape[0]) // 2)
 
     @staticmethod
     def _draw_bottom_hotkeys(canvas: np.ndarray, width: int, height: int) -> None:
         draw_panel(canvas, 0, height - 28, width, height, bg_bgr=(10, 12, 16), alpha=0.84, border_bgr=None)
-        hint_line = "[Q] Выход  [F] Полный экран  [D] Скелет  [R] Сброс  [T] Тренировка  [N] Техника  [E] Easy  [M] Звук  [1-3] Эффекты"
+        hint_line = "[Q] Выход  [F] Полный экран  [D] Скелет  [R] Сброс  [T] Тренировка  [N] Техника  [E] Easy  [M] Звук  [1-4] Эффекты"
         put_text_utf8(
             canvas,
             hint_line,
